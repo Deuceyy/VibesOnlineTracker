@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}Log Match - Vibes Tracker{% endblock %}
+
+{% block content %}
+<div class="logged-out-only">
+    <div class="card welcome-card">
+        <h2>🐧 Welcome to Vibes Tracker!</h2>
+        <p>Track your matches, analyze your stats, and share decklists with the community.</p>
+        <button class="btn btn-primary" onclick="showAuthModal('register')">Create Free Account</button>
+    </div>
+</div>
+
+<div class="logged-in-only">
+    <div class="card">
+        <h2 class="card-title">🎮 Log Match</h2>
+        <form id="logForm">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>My Deck</label>
+                    <select id="logMyDeck" required>
+                        <option value="">Select a deck...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Opponent Name</label>
+                    <input type="text" id="logOppName" placeholder="Opponent's username" list="oppNameList">
+                    <datalist id="oppNameList"></datalist>
+                    <div id="oppDeckSuggestions" class="opp-deck-suggestions" style="display: none;">
+                        <div class="opp-deck-suggestions-title">This player usually plays:</div>
+                        <div id="oppDeckSuggestionsList"></div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Opponent Deck</label>
+                    <input type="text" id="logOppDeck" placeholder="Their deck" list="oppDeckList" required>
+                    <datalist id="oppDeckList"></datalist>
+                </div>
+                <div class="form-group">
+                    <label>Play / Draw</label>
+                    <select id="logPlayDraw">
+                        <option value="">Unknown</option>
+                        <option value="1">On the Play</option>
+                        <option value="0">On the Draw</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group" style="margin-top: 1rem;">
+                <label>Notes (optional)</label>
+                <textarea id="logNotes" placeholder="Key plays, sideboard notes..."></textarea>
+            </div>
+            <div style="margin-top: 1.5rem;">
+                <label style="display: block; margin-bottom: 0.75rem; color: var(--text-dim); font-weight: 600;">Result</label>
+                <div class="result-buttons">
+                    <button type="button" class="btn btn-win result-btn" data-result="1">🎉 WIN</button>
+                    <button type="button" class="btn btn-loss result-btn" data-result="0">💀 LOSS</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2 class="card-title">📝 Recent Matches</h2>
+        <div class="table-wrap">
+            <table id="recentTable">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>My Deck</th>
+                        <th>Opponent</th>
+                        <th>Their Deck</th>
+                        <th>Result</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function onUserReady() {
+        loadDecksDropdown();
+        loadOpponents();
+        loadOppDecks();
+        loadRecentMatches();
+    }
+
+    async function loadDecksDropdown() {
+        const decks = await api('/decks/dropdown');
+        const select = document.getElementById('logMyDeck');
+        select.innerHTML = '<option value="">Select a deck...</option>';
+        decks.forEach(d => {
+            const opt = document.createElement('option');
+            opt.value = d.id;
+            opt.textContent = d.name;
+            select.appendChild(opt);
+        });
+    }
+
+    async function loadOpponents() {
+        const opps = await api('/opponents');
+        document.getElementById('oppNameList').innerHTML = opps.map(o => `<option value="${o}">`).join('');
+    }
+
+    async function loadOppDecks() {
+        const decks = await api('/distinct/opp_deck');
+        document.getElementById('oppDeckList').innerHTML = decks.map(d => `<option value="${d}">`).join('');
+    }
+
+    let oppNameTimeout;
+    document.getElementById('logOppName').addEventListener('input', (e) => {
+        clearTimeout(oppNameTimeout);
+        oppNameTimeout = setTimeout(() => loadOppDeckSuggestions(e.target.value), 300);
+    });
+
+    async function loadOppDeckSuggestions(oppName) {
+        const container = document.getElementById('oppDeckSuggestions');
+        const list = document.getElementById('oppDeckSuggestionsList');
+        if (!oppName.trim()) { container.style.display = 'none'; return; }
+        try {
+            const decks = await api(`/opponent/${encodeURIComponent(oppName)}/decks`);
+            if (decks.length === 0) { container.style.display = 'none'; return; }
+            list.innerHTML = decks.map(d => 
+                `<span class="opp-deck-suggestion" onclick="selectOppDeck('${d.opp_deck}')">${d.opp_deck} (${d.times_seen}x)</span>`
+            ).join('');
+            container.style.display = 'block';
+        } catch (e) { container.style.display = 'none'; }
+    }
+
+    function selectOppDeck(deck) {
+        document.getElementById('logOppDeck').value = deck;
+        document.getElementById('oppDeckSuggestions').style.display = 'none';
+    }
+
+    document.querySelectorAll('.result-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const result = parseInt(btn.dataset.result);
+            const myDeckId = document.getElementById('logMyDeck').value;
+            const oppName = document.getElementById('logOppName').value;
+            const oppDeck = document.getElementById('logOppDeck').value;
+            const playDraw = document.getElementById('logPlayDraw').value;
+            const notes = document.getElementById('logNotes').value;
+
+            if (!myDeckId) { showToast('Please select your deck', 'error'); return; }
+            if (!oppDeck) { showToast('Please enter opponent deck', 'error'); return; }
+
+            await api('/matches', {
+                method: 'POST',
+                body: JSON.stringify({
+                    my_deck_id: parseInt(myDeckId),
+                    opp_name: oppName,
+                    opp_deck: oppDeck,
+                    on_play_start: playDraw ? parseInt(playDraw) : null,
+                    notes: notes,
+                    result_match: result
+                })
+            });
+
+            showToast(result === 1 ? '🎉 Win logged!' : 'Loss logged', result === 1 ? 'success' : 'error');
+            document.getElementById('logOppName').value = '';
+            document.getElementById('logOppDeck').value = '';
+            document.getElementById('logPlayDraw').value = '';
+            document.getElementById('logNotes').value = '';
+            document.getElementById('oppDeckSuggestions').style.display = 'none';
+
+            loadRecentMatches();
+            loadSession();
+            loadOpponents();
+            loadOppDecks();
+        });
+    });
+
+    async function loadRecentMatches() {
+        const matches = await api('/matches');
+        const tbody = document.querySelector('#recentTable tbody');
+        tbody.innerHTML = matches.slice(0, 10).map(m => `
+            <tr>
+                <td>${new Date(m.date_time.replace(' ', 'T')).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</td>
+                <td>${m.deck_display_name || m.my_deck_name || ''}</td>
+                <td>${m.opp_name || ''}</td>
+                <td>${m.opp_deck || ''}</td>
+                <td><span class="result-badge ${m.result_match ? 'win' : 'loss'}">${m.result_match ? 'W' : 'L'}</span></td>
+            </tr>
+        `).join('');
+    }
+</script>
+{% endblock %}

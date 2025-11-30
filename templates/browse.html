@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Browse Decks - Vibes Tracker{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2 class="card-title">🌐 Community Decklists</h2>
+    <div class="filters-row">
+        <div class="form-group" style="flex: 2;">
+            <input type="text" id="publicDeckSearch" placeholder="Search by deck name or player...">
+        </div>
+        <div class="form-group">
+            <button class="btn btn-primary" id="searchPublicBtn">Search</button>
+        </div>
+    </div>
+</div>
+
+<div class="deck-gallery" id="publicDeckGallery">
+    <div style="text-align: center; padding: 2rem; color: var(--text-dim);">Loading community decklists...</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => loadPublicDecks());
+    document.getElementById('searchPublicBtn').addEventListener('click', () => loadPublicDecks(document.getElementById('publicDeckSearch').value));
+    document.getElementById('publicDeckSearch').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') loadPublicDecks(document.getElementById('publicDeckSearch').value);
+    });
+
+    async function loadPublicDecks(query = '') {
+        const endpoint = query ? `/decks/public/search?q=${encodeURIComponent(query)}` : '/decks/public';
+        const response = await fetch(`/api${endpoint}`);
+        const decks = await response.json();
+        const gallery = document.getElementById('publicDeckGallery');
+
+        if (decks.length === 0) {
+            gallery.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--text-dim);">No public decklists found. Be the first to share one!</div>';
+            return;
+        }
+
+        gallery.innerHTML = decks.map(d => {
+            const wrClass = d.win_rate === null ? 'no-data' : '';
+            const wrText = d.win_rate === null ? 'No games' : `${d.win_rate}% WR`;
+            return `
+                <div class="deck-preview-card" onclick="window.open('/deck/${d.share_id}', '_blank')">
+                    <div class="deck-preview-header">
+                        <div class="deck-preview-name">${d.deck_name}</div>
+                        <span class="deck-preview-winrate ${wrClass}">${wrText}</span>
+                    </div>
+                    <div class="deck-preview-stats">
+                        <span>📋 ${d.card_count} cards</span>
+                        <span>⚔️ ${d.total_matches} matches</span>
+                    </div>
+                    <div class="deck-preview-author">by ${d.display_name || d.username}</div>
+                </div>
+            `;
+        }).join('');
+    }
+</script>
+{% endblock %}

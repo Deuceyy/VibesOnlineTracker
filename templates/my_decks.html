@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}My Decks - Vibes Tracker{% endblock %}
+
+{% block content %}
+<div class="logged-out-only">
+    <div class="card welcome-card">
+        <h2>📋 Manage Your Decklists</h2>
+        <p>Login to import, track, and share your decklists.</p>
+        <button class="btn btn-primary" onclick="showAuthModal('login')">Login</button>
+    </div>
+</div>
+
+<div class="logged-in-only">
+    <div class="card">
+        <h2 class="card-title">📥 Import Decklist</h2>
+        <p style="color: var(--text-dim); margin-bottom: 1rem;">Paste your exported deck JSON from the game</p>
+        <textarea id="deckImportJson" placeholder='{"deckName":"My Deck","counts":{"CardName":4,...}}' style="width: 100%; min-height: 100px; font-family: monospace;"></textarea>
+        <div style="display: flex; gap: 1rem; margin-top: 1rem; align-items: center; flex-wrap: wrap;">
+            <button class="btn btn-primary" id="importDeckBtn">Import Deck</button>
+            <label class="toggle-group">
+                <span style="color: var(--text-dim);">Make Public</span>
+                <div class="toggle">
+                    <input type="checkbox" id="importPublic">
+                    <span class="toggle-slider"></span>
+                </div>
+            </label>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2 class="card-title">📋 My Decklists</h2>
+        <div class="deck-gallery" id="myDeckGallery">
+            <div style="text-align: center; padding: 2rem; color: var(--text-dim);">Loading...</div>
+        </div>
+    </div>
+
+    <div class="card" id="deckDetailCard" style="display: none;">
+        <div id="deckDetailArea"></div>
+    </div>
+</div>
+
+<!-- Deck Share Modal -->
+<div class="modal-overlay" id="deckShareModal">
+    <div class="modal wide">
+        <div class="modal-header">
+            <h3 class="modal-title">Share Decklist</h3>
+            <button class="modal-close" onclick="closeDeckShareModal()">&times;</button>
+        </div>
+        <div id="deckShareContent"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function onUserReady() { loadMyDecks(); }
+
+    document.getElementById('importDeckBtn').addEventListener('click', importDeck);
+
+    async function importDeck() {
+        const json = document.getElementById('deckImportJson').value.trim();
+        const isPublic = document.getElementById('importPublic').checked;
+        if (!json) { showToast('Paste deck JSON first', 'error'); return; }
+        try {
+            const data = JSON.parse(json);
+            if (!data.deckName || !data.counts) throw new Error('Invalid format');
+            await api('/decks', { method: 'POST', body: JSON.stringify({ deck_name: data.deckName, counts: data.counts, is_public: isPublic }) });
+            showToast('Deck imported! 🐧', 'success');
+            document.getElementById('deckImportJson').value = '';
+            loadMyDecks();
+        } catch (e) { showToast('Invalid JSON format', 'error'); }
+    }
+
+    async function loadMyDecks() {
+        const decks = await api('/decks');
+        const gallery = document.getElementById('myDeckGallery');
+        if (decks.length === 0) {
+            gallery.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--text-dim);">No decklists yet. Import one above!</div>';
+            return;
+        }
+        gallery.innerHTML = decks.map(d => {
+            const cardCount = Object.values(d.counts || {}).reduce((a, b) => a + b, 0);
+            return `
+                <div class="deck-preview-card" onclick="showDeckDetail(${d.id})">
+                    <div class="deck-preview-header">
+                        <div class="deck-preview-name">${d.deck_name}</div>
+                        <span style="font-size: 0.8rem; color: rgba(255,255,255,0.6);">${d.is_public ? '🌐 Public' : '🔒 Private'}</span>
+                    </div>
+                    <div class="deck-preview-stats"><span>📋 ${cardCount} cards</span></div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function showDeckDetail(deckId) {
+        const deck = await api(`/decks/${deckId}`);
+        const stats = await api(`/decks/${deckId}/stats`);
+        const container = document.getElementById('deckDetailArea');
+        const card = document.getElementById('deckDetailCard');
+        const totalCards = Object.values(deck.counts || {}).reduce((a, b) => a + b, 0);
+
+        container.innerHTML = `
+            <div class="decklist-display">
+                <div class="decklist-header">
+                    <div>
+                        <div class="decklist-name">${deck.deck_name}</div>
+                        <div class="decklist-author" style="margin-top: 0.25rem;">${stats.total} matches · ${stats.win_rate}% win rate</div>
+                    </div>
+                    <div class="decklist-meta">
+                        <span class="decklist-count">${totalCards} cards</span>
+                        ${stats.total > 0 ? `<span class="decklist-winrate">${stats.win_rate}% WR</span>` : ''}
+                    </div>
+                </div>
+                <div class="deck-cards-grid">
+                    ${deck.cards.map(c => `
+                        <div class="decklist-item">
+                            <div class="card-count-badge ${c.color}">${c.count}</div>
+                            <div class="card-info"><div class="card-name">${c.display_name}</div></div>
+                            <span class="card-cost">⭐${c.cost}</span>
+                        </div>
+                    `).join('')}
+                </div>
+                <div class="decklist-actions">
+                    <button class="btn btn-primary" onclick="shareDeck(${deck.id})">📤 Share</button>
+                    <button class="btn" onclick="toggleDeckPublic(${deck.id}, ${deck.is_public ? 0 : 1})">${deck.is_public ? '🔒 Make Private' : '🌐 Make Public'}</button>
+                    <button class="btn" onclick="copyDeckJson(${deck.id})">📋 Copy JSON</button>
+                    <button class="btn" style="border-color: var(--loss); color: var(--loss);" onclick="deleteDeck(${deck.id})">🗑️ Delete</button>
+                </div>
+            </div>
+        `;
+        card.style.display = 'block';
+        card.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function toggleDeckPublic(deckId, makePublic) {
+        const deck = await api(`/decks/${deckId}`);
+        await api(`/decks/${deckId}`, { method: 'PUT', body: JSON.stringify({ deck_name: deck.deck_name, counts: deck.counts, is_public: makePublic }) });
+        showToast(makePublic ? 'Deck is now public!' : 'Deck is now private', 'success');
+        showDeckDetail(deckId);
+        loadMyDecks();
+    }
+
+    async function shareDeck(deckId) {
+        const deck = await api(`/decks/${deckId}`);
+        const shareUrl = `${window.location.origin}/deck/${deck.share_id}`;
+        document.getElementById('deckShareContent').innerHTML = `
+            <div class="decklist-display" style="margin-bottom: 1.5rem;">
+                <div class="decklist-header"><div class="decklist-name">${deck.deck_name}</div></div>
+                <div class="deck-cards-grid">
+                    ${deck.cards.map(c => `
+                        <div class="decklist-item">
+                            <div class="card-count-badge ${c.color}">${c.count}</div>
+                            <div class="card-name">${c.display_name}</div>
+                            <span class="card-cost">⭐${c.cost}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Share Link</label>
+                <input type="text" value="${shareUrl}" readonly onclick="this.select()">
+                <button class="btn btn-small" style="margin-top: 0.5rem;" onclick="navigator.clipboard.writeText('${shareUrl}'); showToast('Copied!', 'success')">Copy Link</button>
+            </div>
+        `;
+        document.getElementById('deckShareModal').classList.add('active');
+    }
+
+    function closeDeckShareModal() { document.getElementById('deckShareModal').classList.remove('active'); }
+
+    async function copyDeckJson(deckId) {
+        const deck = await api(`/decks/${deckId}`);
+        navigator.clipboard.writeText(JSON.stringify({ deckName: deck.deck_name, counts: deck.counts }));
+        showToast('JSON copied!', 'success');
+    }
+
+    async function deleteDeck(deckId) {
+        if (!confirm('Delete this decklist?')) return;
+        await api(`/decks/${deckId}`, { method: 'DELETE' });
+        showToast('Deck deleted');
+        document.getElementById('deckDetailCard').style.display = 'none';
+        loadMyDecks();
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Vibes Tracker{% endblock %}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --vibes-purple: #6B5B95;
+            --vibes-purple-light: #8B7BB5;
+            --vibes-purple-dark: #4B3B75;
+            --vibes-blue: #4A90D9;
+            --vibes-pink: #E8A0BF;
+            --vibes-yellow: #FFD93D;
+            --gradient-main: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --gradient-card: linear-gradient(145deg, rgba(107, 91, 149, 0.9) 0%, rgba(74, 144, 217, 0.9) 100%);
+            --gradient-button: linear-gradient(135deg, #00d2ff 0%, #3a47d5 100%);
+            --bg-main: #1a1a2e;
+            --bg-card: #16213e;
+            --bg-input: #0f1629;
+            --border: rgba(255,255,255,0.1);
+            --text: #ffffff;
+            --text-dim: rgba(255,255,255,0.6);
+            --text-muted: rgba(255,255,255,0.4);
+            --win: #2ECC71;
+            --loss: #E74C3C;
+            --win-bg: rgba(46, 204, 113, 0.15);
+            --loss-bg: rgba(231, 76, 60, 0.15);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: var(--bg-main);
+            color: var(--text);
+            min-height: 100vh;
+            background-image: 
+                radial-gradient(ellipse at 0% 0%, rgba(102, 126, 234, 0.15) 0%, transparent 50%),
+                radial-gradient(ellipse at 100% 100%, rgba(118, 75, 162, 0.15) 0%, transparent 50%);
+        }
+        header {
+            background: var(--gradient-main);
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        .logo {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: white;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+        .session-badge {
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 50px;
+            padding: 0.5rem 1.25rem;
+            display: flex;
+            gap: 1.25rem;
+            font-size: 0.9rem;
+        }
+        .session-stat { display: flex; align-items: center; gap: 0.4rem; }
+        .session-stat .label { opacity: 0.8; font-size: 0.85rem; }
+        .session-stat .value { font-weight: 700; }
+        .session-stat .value.win { color: var(--win); }
+        .session-stat .value.loss { color: var(--loss); }
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background: rgba(255,255,255,0.1);
+            padding: 0.5rem 1rem;
+            border-radius: 50px;
+            cursor: pointer;
+        }
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            background: var(--vibes-yellow);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+        .auth-buttons { display: flex; gap: 0.75rem; }
+        .auth-buttons .btn { padding: 0.5rem 1.25rem; border-radius: 50px; font-weight: 600; }
+        nav {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            padding: 0 2rem;
+            display: flex;
+            gap: 0;
+        }
+        .nav-link {
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            padding: 1rem 1.5rem;
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            position: relative;
+            transition: color 0.2s;
+        }
+        .nav-link:hover { color: var(--text); }
+        .nav-link.active { color: var(--vibes-yellow); }
+        .nav-link.active::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 3px;
+            background: var(--vibes-yellow);
+            border-radius: 3px 3px 0 0;
+        }
+        main { padding: 2rem; max-width: 1400px; margin: 0 auto; }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .card-title {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.1rem;
+            color: var(--vibes-yellow);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+        .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
+        .form-group label { font-size: 0.85rem; color: var(--text-dim); font-weight: 600; }
+        input, select, textarea {
+            background: var(--bg-input);
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            padding: 0.75rem 1rem;
+            color: var(--text);
+            font-family: 'Nunito', sans-serif;
+            font-size: 1rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--vibes-purple-light);
+            box-shadow: 0 0 0 3px rgba(107, 91, 149, 0.3);
+        }
+        input::placeholder { color: var(--text-muted); }
+        textarea { resize: vertical; min-height: 80px; }
+        .btn {
+            background: rgba(255,255,255,0.1);
+            border: 2px solid var(--border);
+            color: var(--text);
+            padding: 0.75rem 1.5rem;
+            border-radius: 10px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn:hover { background: rgba(255,255,255,0.15); transform: translateY(-1px); }
+        .btn-primary { background: var(--gradient-button); border: none; color: white; }
+        .btn-primary:hover { box-shadow: 0 4px 15px rgba(0, 210, 255, 0.4); }
+        .btn-win { background: var(--win-bg); border-color: var(--win); color: var(--win); }
+        .btn-win:hover, .btn-win.active { background: var(--win); color: white; }
+        .btn-loss { background: var(--loss-bg); border-color: var(--loss); color: var(--loss); }
+        .btn-loss:hover, .btn-loss.active { background: var(--loss); color: white; }
+        .btn-group { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .btn-small { padding: 0.4rem 0.8rem; font-size: 0.85rem; }
+        .result-buttons { display: flex; gap: 1rem; }
+        .result-btn { flex: 1; padding: 1.25rem; font-size: 1.2rem; border-radius: 12px; font-family: 'Fredoka', sans-serif; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: rgba(0,0,0,0.2); color: var(--text-dim); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 0.75rem 1rem; text-align: left; }
+        td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); }
+        tr:hover td { background: rgba(255,255,255,0.02); }
+        .result-badge { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 700; }
+        .result-badge.win { background: var(--win-bg); color: var(--win); }
+        .result-badge.loss { background: var(--loss-bg); color: var(--loss); }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; text-align: center; }
+        .stat-card .value { font-family: 'Fredoka', sans-serif; font-size: 2rem; font-weight: 700; color: var(--vibes-purple-light); line-height: 1; }
+        .stat-card .label { color: var(--text-dim); font-size: 0.8rem; margin-top: 0.5rem; font-weight: 600; }
+        .stat-card.win .value { color: var(--win); }
+        .stat-card.loss .value { color: var(--loss); }
+        .chart-container { position: relative; height: 300px; margin: 1rem 0; }
+        .chart-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 1.5rem; }
+        .filters-row { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+        .filters-row .form-group { flex: 1; min-width: 150px; }
+        .decklist-display {
+            background: var(--gradient-card);
+            border-radius: 20px;
+            padding: 1.5rem;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+        .decklist-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; position: relative; z-index: 1; }
+        .decklist-name { font-family: 'Fredoka', sans-serif; font-size: 1.5rem; font-weight: 700; color: white; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        .decklist-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; }
+        .decklist-count { background: rgba(0,0,0,0.3); padding: 0.4rem 1rem; border-radius: 20px; font-size: 0.85rem; color: white; font-weight: 600; }
+        .decklist-author { font-size: 0.85rem; color: rgba(255,255,255,0.7); }
+        .decklist-winrate { background: var(--win); padding: 0.4rem 1rem; border-radius: 20px; font-size: 0.85rem; color: white; font-weight: 700; }
+        .deck-cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.5rem; position: relative; z-index: 1; }
+        .decklist-item { display: flex; align-items: center; gap: 0.6rem; background: rgba(0,0,0,0.25); border-radius: 10px; padding: 0.5rem 0.75rem; transition: background 0.2s, transform 0.2s; }
+        .decklist-item:hover { background: rgba(0,0,0,0.4); transform: translateX(4px); }
+        .card-count-badge { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 0.9rem; width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: white; }
+        .card-count-badge.red { background: #E74C3C; }
+        .card-count-badge.purple { background: #9B59B6; }
+        .card-count-badge.blue { background: #3498DB; }
+        .card-count-badge.green { background: #27AE60; }
+        .card-count-badge.yellow { background: #F1C40F; color: #333; }
+        .card-count-badge.gray { background: #7F8C8D; }
+        .card-info { flex: 1; min-width: 0; }
+        .card-name { color: white; font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .card-cost { background: rgba(255,255,255,0.2); padding: 0.15rem 0.5rem; border-radius: 10px; font-size: 0.75rem; color: white; font-weight: 600; }
+        .decklist-actions { display: flex; gap: 0.75rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.15); position: relative; z-index: 1; flex-wrap: wrap; }
+        .deck-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.5rem; }
+        .deck-preview-card { background: linear-gradient(145deg, rgba(107, 91, 149, 0.6) 0%, rgba(74, 144, 217, 0.6) 100%); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 1.25rem; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
+        .deck-preview-card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(107, 91, 149, 0.4); }
+        .deck-preview-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem; }
+        .deck-preview-name { font-family: 'Fredoka', sans-serif; font-size: 1.1rem; font-weight: 600; color: white; }
+        .deck-preview-winrate { background: var(--win); padding: 0.3rem 0.75rem; border-radius: 15px; font-size: 0.8rem; font-weight: 700; color: white; }
+        .deck-preview-winrate.no-data { background: rgba(255,255,255,0.2); }
+        .deck-preview-stats { display: flex; gap: 1rem; color: rgba(255,255,255,0.7); font-size: 0.85rem; margin-bottom: 0.5rem; }
+        .deck-preview-author { font-size: 0.85rem; color: rgba(255,255,255,0.6); }
+        .opp-deck-suggestions { background: var(--bg-input); border: 2px solid var(--vibes-purple); border-radius: 10px; padding: 0.75rem; margin-top: 0.5rem; }
+        .opp-deck-suggestions-title { font-size: 0.8rem; color: var(--vibes-purple-light); margin-bottom: 0.5rem; font-weight: 600; }
+        .opp-deck-suggestion { display: inline-block; background: rgba(107, 91, 149, 0.3); padding: 0.3rem 0.75rem; border-radius: 15px; font-size: 0.85rem; margin: 0.2rem; cursor: pointer; transition: background 0.2s; }
+        .opp-deck-suggestion:hover { background: var(--vibes-purple); }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; visibility: hidden; transition: all 0.3s; }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal { background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 2rem; width: 90%; max-width: 500px; max-height: 90vh; overflow-y: auto; transform: scale(0.9); transition: transform 0.3s; }
+        .modal.wide { max-width: 800px; }
+        .modal-overlay.active .modal { transform: scale(1); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+        .modal-title { font-family: 'Fredoka', sans-serif; font-size: 1.3rem; color: var(--vibes-yellow); }
+        .modal-close { background: none; border: none; color: var(--text-dim); font-size: 1.5rem; cursor: pointer; line-height: 1; padding: 0.5rem; }
+        .modal-close:hover { color: var(--text); }
+        .toast { position: fixed; bottom: 2rem; right: 2rem; background: var(--bg-card); border: 2px solid var(--vibes-purple); border-radius: 12px; padding: 1rem 1.5rem; box-shadow: 0 10px 40px rgba(107, 91, 149, 0.4); transform: translateY(100px); opacity: 0; transition: all 0.3s; z-index: 1001; display: flex; align-items: center; gap: 0.75rem; }
+        .toast.show { transform: translateY(0); opacity: 1; }
+        .toast.error { border-color: var(--loss); }
+        .toast.success { border-color: var(--win); }
+        .auth-form .form-group { margin-bottom: 1rem; }
+        .auth-form .btn { width: 100%; margin-top: 1rem; }
+        .auth-footer { text-align: center; margin-top: 1.5rem; color: var(--text-dim); }
+        .auth-footer a { color: var(--vibes-purple-light); text-decoration: none; }
+        .auth-footer a:hover { text-decoration: underline; }
+        .toggle-group { display: flex; align-items: center; gap: 0.75rem; }
+        .toggle { position: relative; width: 50px; height: 26px; }
+        .toggle input { opacity: 0; width: 0; height: 0; }
+        .toggle-slider { position: absolute; cursor: pointer; inset: 0; background: var(--bg-input); border: 2px solid var(--border); border-radius: 26px; transition: 0.3s; }
+        .toggle-slider::before { position: absolute; content: ""; height: 18px; width: 18px; left: 2px; bottom: 2px; background: var(--text-dim); border-radius: 50%; transition: 0.3s; }
+        .toggle input:checked + .toggle-slider { background: var(--vibes-purple); border-color: var(--vibes-purple); }
+        .toggle input:checked + .toggle-slider::before { transform: translateX(24px); background: white; }
+        .logged-in-only { display: none; }
+        body.logged-in .logged-in-only { display: block; }
+        body.logged-in .logged-out-only { display: none; }
+        .welcome-card { text-align: center; padding: 3rem 2rem; }
+        .welcome-card h2 { font-family: 'Fredoka', sans-serif; font-size: 2rem; margin-bottom: 1rem; }
+        .welcome-card p { color: var(--text-dim); margin-bottom: 1.5rem; max-width: 500px; margin-left: auto; margin-right: auto; }
+        @media (max-width: 768px) {
+            header { flex-direction: column; gap: 1rem; padding: 1rem; }
+            .header-right { width: 100%; justify-content: center; flex-wrap: wrap; }
+            nav { padding: 0 0.5rem; overflow-x: auto; }
+            .nav-link { padding: 1rem 0.75rem; font-size: 0.85rem; white-space: nowrap; }
+            main { padding: 1rem; }
+            .chart-row { grid-template-columns: 1fr; }
+            .deck-gallery { grid-template-columns: 1fr; }
+        }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-main); }
+        ::-webkit-scrollbar-thumb { background: var(--vibes-purple-dark); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--vibes-purple); }
+    </style>
+</head>
+<body>
+    <header>
+        <a href="/" class="logo">
+            <span>🐧</span>
+            <span>Vibes Tracker</span>
+        </a>
+        <div class="header-right">
+            <div class="session-badge logged-in-only">
+                <div class="session-stat">
+                    <span class="label">Today:</span>
+                    <span class="value" id="sessionTotal">0</span>
+                </div>
+                <div class="session-stat">
+                    <span class="value win" id="sessionWins">0</span>
+                    <span class="label">W</span>
+                </div>
+                <div class="session-stat">
+                    <span class="value loss" id="sessionLosses">0</span>
+                    <span class="label">L</span>
+                </div>
+            </div>
+            <div class="user-info logged-in-only" id="userInfo">
+                <div class="user-avatar">🐧</div>
+                <span id="userDisplayName">User</span>
+            </div>
+            <div class="auth-buttons logged-out-only">
+                <button class="btn" onclick="showAuthModal('login')">Login</button>
+                <button class="btn btn-primary" onclick="showAuthModal('register')">Sign Up</button>
+            </div>
+        </div>
+    </header>
+
+    <nav>
+        <a href="/" class="nav-link {{ 'active' if page == 'log' else '' }}">🎮 Log Match</a>
+        <a href="/search" class="nav-link {{ 'active' if page == 'search' else '' }}">🔍 Search</a>
+        <a href="/stats" class="nav-link {{ 'active' if page == 'stats' else '' }}">📊 Stats</a>
+        <a href="/decks" class="nav-link {{ 'active' if page == 'decks' else '' }}">📋 My Decks</a>
+        <a href="/browse" class="nav-link {{ 'active' if page == 'browse' else '' }}">🌐 Browse</a>
+    </nav>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Auth Modal -->
+    <div class="modal-overlay" id="authModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title" id="authModalTitle">Login</h3>
+                <button class="modal-close" onclick="closeAuthModal()">&times;</button>
+            </div>
+            <form id="authForm" class="auth-form">
+                <div class="form-group" id="displayNameGroup" style="display: none;">
+                    <label>Display Name</label>
+                    <input type="text" id="authDisplayName" placeholder="How others see you">
+                </div>
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" id="authUsername" required placeholder="Your username">
+                </div>
+                <div class="form-group" id="emailGroup" style="display: none;">
+                    <label>Email</label>
+                    <input type="email" id="authEmail" placeholder="your@email.com">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="authPassword" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn btn-primary" id="authSubmitBtn">Login</button>
+            </form>
+            <div class="auth-footer">
+                <span id="authSwitchText">Don't have an account?</span>
+                <a href="#" id="authSwitchLink" onclick="toggleAuthMode(event)">Sign up</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        let currentUser = null;
+        let authMode = 'login';
+
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        async function api(endpoint, options = {}) {
+            const response = await fetch(`/api${endpoint}`, {
+                headers: { 'Content-Type': 'application/json' },
+                ...options
+            });
+            if (response.status === 401 && !endpoint.includes('/auth/')) {
+                showAuthModal('login');
+                throw new Error('Login required');
+            }
+            return response.json();
+        }
+
+        async function checkAuth() {
+            try {
+                const data = await api('/auth/me');
+                if (data.user) {
+                    currentUser = data.user;
+                    document.body.classList.add('logged-in');
+                    document.getElementById('userDisplayName').textContent = data.user.display_name || data.user.username;
+                    loadSession();
+                    if (typeof onUserReady === 'function') onUserReady();
+                }
+            } catch (e) { console.log('Not logged in'); }
+        }
+
+        async function loadSession() {
+            try {
+                const data = await api('/session');
+                document.getElementById('sessionTotal').textContent = data.total;
+                document.getElementById('sessionWins').textContent = data.wins;
+                document.getElementById('sessionLosses').textContent = data.losses;
+            } catch (e) {}
+        }
+
+        function showAuthModal(mode) {
+            authMode = mode;
+            const modal = document.getElementById('authModal');
+            document.getElementById('authModalTitle').textContent = mode === 'login' ? 'Login' : 'Create Account';
+            document.getElementById('authSubmitBtn').textContent = mode === 'login' ? 'Login' : 'Sign Up';
+            document.getElementById('emailGroup').style.display = mode === 'login' ? 'none' : 'block';
+            document.getElementById('displayNameGroup').style.display = mode === 'login' ? 'none' : 'block';
+            document.getElementById('authSwitchText').textContent = mode === 'login' ? "Don't have an account?" : 'Already have an account?';
+            document.getElementById('authSwitchLink').textContent = mode === 'login' ? 'Sign up' : 'Login';
+            modal.classList.add('active');
+        }
+
+        function closeAuthModal() { document.getElementById('authModal').classList.remove('active'); }
+        function toggleAuthMode(e) { e.preventDefault(); showAuthModal(authMode === 'login' ? 'register' : 'login'); }
+
+        document.getElementById('authForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('authUsername').value;
+            const password = document.getElementById('authPassword').value;
+            const email = document.getElementById('authEmail').value;
+            const displayName = document.getElementById('authDisplayName').value;
+            try {
+                const endpoint = authMode === 'login' ? '/auth/login' : '/auth/register';
+                const body = authMode === 'login' ? { username, password } : { username, password, email, display_name: displayName };
+                const data = await api(endpoint, { method: 'POST', body: JSON.stringify(body) });
+                if (data.error) { showToast(data.error, 'error'); return; }
+                closeAuthModal();
+                showToast(authMode === 'login' ? 'Welcome back!' : 'Account created!', 'success');
+                location.reload();
+            } catch (err) { showToast('Something went wrong', 'error'); }
+        });
+
+        document.getElementById('userInfo').addEventListener('click', async () => {
+            if (confirm('Logout?')) {
+                await api('/auth/logout', { method: 'POST' });
+                location.reload();
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', checkAuth);
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

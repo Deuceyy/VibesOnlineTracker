@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Stats - Vibes Tracker{% endblock %}
+
+{% block content %}
+<div class="logged-out-only">
+    <div class="card welcome-card">
+        <h2>📊 Track Your Performance</h2>
+        <p>Login to see detailed stats and matchup breakdowns.</p>
+        <button class="btn btn-primary" onclick="showAuthModal('login')">Login</button>
+    </div>
+</div>
+
+<div class="logged-in-only">
+    <div class="card">
+        <div class="filters-row">
+            <div class="form-group">
+                <label>Deck</label>
+                <select id="statsDeckFilter">
+                    <option value="">All decks</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>From</label>
+                <input type="date" id="statsDateFrom">
+            </div>
+            <div class="form-group">
+                <label>To</label>
+                <input type="date" id="statsDateTo">
+            </div>
+            <div class="form-group" style="justify-content: flex-end;">
+                <button class="btn btn-primary" id="refreshStatsBtn">Refresh</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="value" id="statTotal">0</div>
+            <div class="label">Matches</div>
+        </div>
+        <div class="stat-card win">
+            <div class="value" id="statWins">0</div>
+            <div class="label">Wins</div>
+        </div>
+        <div class="stat-card loss">
+            <div class="value" id="statLosses">0</div>
+            <div class="label">Losses</div>
+        </div>
+        <div class="stat-card">
+            <div class="value" id="statWinRate">0%</div>
+            <div class="label">Win Rate</div>
+        </div>
+        <div class="stat-card">
+            <div class="value" id="statOTPRate">0%</div>
+            <div class="label">OTP WR</div>
+        </div>
+        <div class="stat-card">
+            <div class="value" id="statOTDRate">0%</div>
+            <div class="label">OTD WR</div>
+        </div>
+    </div>
+
+    <div class="chart-row">
+        <div class="card">
+            <h2 class="card-title">📈 Win Rate</h2>
+            <div class="chart-container">
+                <canvas id="winLossChart"></canvas>
+            </div>
+        </div>
+        <div class="card">
+            <h2 class="card-title">🎲 Play vs Draw</h2>
+            <div class="chart-container">
+                <canvas id="playDrawChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2 class="card-title">⚔️ Matchups</h2>
+        <div class="table-wrap">
+            <table id="matchupTable">
+                <thead>
+                    <tr>
+                        <th>Opponent Deck</th>
+                        <th>Record</th>
+                        <th>Win Rate</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let charts = {};
+
+    function onUserReady() {
+        loadDecksDropdown();
+        loadStats();
+    }
+
+    async function loadDecksDropdown() {
+        const decks = await api('/decks/dropdown');
+        const select = document.getElementById('statsDeckFilter');
+        select.innerHTML = '<option value="">All decks</option>';
+        decks.forEach(d => {
+            const opt = document.createElement('option');
+            opt.value = d.id;
+            opt.textContent = d.name;
+            select.appendChild(opt);
+        });
+    }
+
+    document.getElementById('refreshStatsBtn').addEventListener('click', loadStats);
+
+    async function loadStats() {
+        const params = new URLSearchParams();
+        if (document.getElementById('statsDeckFilter').value) params.append('my_deck_id', document.getElementById('statsDeckFilter').value);
+        if (document.getElementById('statsDateFrom').value) params.append('date_from', document.getElementById('statsDateFrom').value);
+        if (document.getElementById('statsDateTo').value) params.append('date_to', document.getElementById('statsDateTo').value);
+
+        const stats = await api(`/stats?${params}`);
+
+        document.getElementById('statTotal').textContent = stats.total;
+        document.getElementById('statWins').textContent = stats.wins;
+        document.getElementById('statLosses').textContent = stats.losses;
+        document.getElementById('statWinRate').textContent = stats.win_rate + '%';
+        document.getElementById('statOTPRate').textContent = stats.otp_rate + '%';
+        document.getElementById('statOTDRate').textContent = stats.otd_rate + '%';
+
+        // Win/Loss Chart
+        if (charts.winLoss) charts.winLoss.destroy();
+        charts.winLoss = new Chart(document.getElementById('winLossChart').getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Wins', 'Losses'],
+                datasets: [{ data: [stats.wins, stats.losses], backgroundColor: ['#2ECC71', '#E74C3C'], borderWidth: 0 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#fff' } } } }
+        });
+
+        // Play/Draw Chart
+        if (charts.playDraw) charts.playDraw.destroy();
+        charts.playDraw = new Chart(document.getElementById('playDrawChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['On the Play', 'On the Draw'],
+                datasets: [{ label: 'Win Rate %', data: [stats.otp_rate, stats.otd_rate], backgroundColor: ['#667eea', '#764ba2'] }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, max: 100, ticks: { color: '#888' }, grid: { color: '#333' } },
+                    x: { ticks: { color: '#888' }, grid: { color: '#333' } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // Matchup Table
+        document.querySelector('#matchupTable tbody').innerHTML = stats.matchups.map(m => {
+            const total = m.wins + m.losses;
+            const wr = total > 0 ? (m.wins / total * 100).toFixed(1) : 0;
+            return `<tr><td>${m.deck}</td><td>${m.wins}-${m.losses}</td><td><span class="result-badge ${wr >= 50 ? 'win' : 'loss'}">${wr}%</span></td></tr>`;
+        }).join('');
+    }
+</script>
+{% endblock %}

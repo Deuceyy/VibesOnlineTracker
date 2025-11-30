@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shared Deck - Vibes Tracker</title>
+    <meta property="og:title" content="Vibes TCG Decklist">
+    <meta property="og:description" content="Check out this Vibes TCG decklist!">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --vibes-purple: #6B5B95;
+            --vibes-purple-light: #8B7BB5;
+            --bg-main: #1a1a2e;
+            --bg-card: #16213e;
+            --text: #ffffff;
+            --text-dim: rgba(255,255,255,0.6);
+            --win: #2ECC71;
+            --gradient-main: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --gradient-card: linear-gradient(145deg, rgba(107, 91, 149, 0.9) 0%, rgba(74, 144, 217, 0.9) 100%);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: var(--bg-main);
+            color: var(--text);
+            min-height: 100vh;
+            background-image: 
+                radial-gradient(ellipse at 0% 0%, rgba(102, 126, 234, 0.15) 0%, transparent 50%),
+                radial-gradient(ellipse at 100% 100%, rgba(118, 75, 162, 0.15) 0%, transparent 50%);
+        }
+
+        header {
+            background: var(--gradient-main);
+            padding: 1rem 2rem;
+            text-align: center;
+        }
+
+        .logo {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: white;
+            text-decoration: none;
+        }
+
+        main {
+            max-width: 900px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        .decklist-display {
+            background: var(--gradient-card);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+
+        .decklist-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .decklist-name {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 2rem;
+            font-weight: 700;
+            color: white;
+        }
+
+        .decklist-meta {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 0.5rem;
+        }
+
+        .decklist-count {
+            background: rgba(0,0,0,0.3);
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .decklist-author {
+            color: rgba(255,255,255,0.7);
+        }
+
+        .decklist-winrate {
+            background: var(--win);
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-weight: 700;
+        }
+
+        .deck-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 0.5rem;
+        }
+
+        .decklist-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background: rgba(0,0,0,0.25);
+            border-radius: 10px;
+            padding: 0.6rem 0.9rem;
+        }
+
+        .card-count-badge {
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            font-size: 1rem;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        .card-count-badge.red { background: #E74C3C; }
+        .card-count-badge.purple { background: #9B59B6; }
+        .card-count-badge.blue { background: #3498DB; }
+        .card-count-badge.green { background: #27AE60; }
+        .card-count-badge.yellow { background: #F1C40F; color: #333; }
+        .card-count-badge.gray { background: #7F8C8D; }
+
+        .card-name {
+            flex: 1;
+            font-weight: 600;
+        }
+
+        .card-cost {
+            background: rgba(255,255,255,0.2);
+            padding: 0.2rem 0.6rem;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .actions {
+            margin-top: 2rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid rgba(255,255,255,0.15);
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            background: rgba(255,255,255,0.1);
+            border: 2px solid rgba(255,255,255,0.2);
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 10px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00d2ff 0%, #3a47d5 100%);
+            border: none;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 4rem;
+            color: var(--text-dim);
+        }
+
+        .error {
+            text-align: center;
+            padding: 4rem;
+            color: #E74C3C;
+        }
+
+        @media (max-width: 600px) {
+            .decklist-header { flex-direction: column; align-items: flex-start; }
+            .decklist-meta { align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <a href="/" class="logo">🐧 Vibes Tracker</a>
+    </header>
+
+    <main>
+        <div id="content" class="loading">Loading decklist...</div>
+    </main>
+
+    <script>
+        const shareId = '{{ share_id }}';
+
+        async function loadDeck() {
+            try {
+                const response = await fetch(`/api/decks/share/${shareId}`);
+                if (!response.ok) throw new Error('Deck not found');
+                
+                const deck = await response.json();
+                const totalCards = Object.values(deck.counts || {}).reduce((a, b) => a + b, 0);
+
+                document.title = `${deck.deck_name} - Vibes Tracker`;
+
+                document.getElementById('content').innerHTML = `
+                    <div class="decklist-display">
+                        <div class="decklist-header">
+                            <div>
+                                <div class="decklist-name">${deck.deck_name}</div>
+                                <div class="decklist-author">by ${deck.display_name || deck.username}</div>
+                            </div>
+                            <div class="decklist-meta">
+                                <span class="decklist-count">${totalCards} cards</span>
+                            </div>
+                        </div>
+                        <div class="deck-cards-grid">
+                            ${deck.cards.map(c => `
+                                <div class="decklist-item">
+                                    <div class="card-count-badge ${c.color}">${c.count}</div>
+                                    <span class="card-name">${c.display_name}</span>
+                                    <span class="card-cost">⭐${c.cost}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="actions">
+                            <button class="btn" onclick="copyJson()">📋 Copy JSON</button>
+                            <button class="btn" onclick="copyLink()">🔗 Copy Link</button>
+                            <a href="/" class="btn btn-primary">🐧 Try Vibes Tracker</a>
+                        </div>
+                    </div>
+                `;
+
+                window.deckData = deck;
+            } catch (e) {
+                document.getElementById('content').innerHTML = `
+                    <div class="error">
+                        <h2>Deck not found</h2>
+                        <p>This decklist may have been deleted or the link is invalid.</p>
+                        <a href="/" class="btn btn-primary" style="margin-top: 1rem; display: inline-block;">Go to Vibes Tracker</a>
+                    </div>
+                `;
+            }
+        }
+
+        function copyJson() {
+            const json = JSON.stringify({ deckName: window.deckData.deck_name, counts: window.deckData.counts });
+            navigator.clipboard.writeText(json);
+            alert('Deck JSON copied!');
+        }
+
+        function copyLink() {
+            navigator.clipboard.writeText(window.location.href);
+            alert('Link copied!');
+        }
+
+        loadDeck();
+    </script>
+</body>
+</html>

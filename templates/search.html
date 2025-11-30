@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Search Matches - Vibes Tracker{% endblock %}
+
+{% block content %}
+<div class="logged-out-only">
+    <div class="card welcome-card">
+        <h2>🔍 Search Your Matches</h2>
+        <p>Login to search through your match history.</p>
+        <button class="btn btn-primary" onclick="showAuthModal('login')">Login</button>
+    </div>
+</div>
+
+<div class="logged-in-only">
+    <div class="card">
+        <h2 class="card-title">🔍 Search Matches</h2>
+        <div class="filters-row">
+            <div class="form-group">
+                <label>Date From</label>
+                <input type="date" id="searchDateFrom">
+            </div>
+            <div class="form-group">
+                <label>Date To</label>
+                <input type="date" id="searchDateTo">
+            </div>
+            <div class="form-group">
+                <label>My Deck</label>
+                <select id="searchMyDeck">
+                    <option value="">All decks</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Opponent</label>
+                <input type="text" id="searchOppName" placeholder="Filter by opponent">
+            </div>
+            <div class="form-group">
+                <label>Result</label>
+                <select id="searchResult">
+                    <option value="">All</option>
+                    <option value="Win">Win</option>
+                    <option value="Loss">Loss</option>
+                </select>
+            </div>
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-primary" id="searchBtn">Search</button>
+            <button class="btn" id="clearFiltersBtn">Clear</button>
+            <button class="btn" id="exportCsvBtn">📥 Export CSV</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2 class="card-title">Results <span id="searchCount">(0)</span></h2>
+        <div class="table-wrap">
+            <table id="searchTable">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>My Deck</th>
+                        <th>Opponent</th>
+                        <th>Their Deck</th>
+                        <th>Result</th>
+                        <th>Start</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function onUserReady() {
+        loadDecksDropdown();
+        searchMatches();
+    }
+
+    async function loadDecksDropdown() {
+        const decks = await api('/decks/dropdown');
+        const select = document.getElementById('searchMyDeck');
+        select.innerHTML = '<option value="">All decks</option>';
+        decks.forEach(d => {
+            const opt = document.createElement('option');
+            opt.value = d.id;
+            opt.textContent = d.name;
+            select.appendChild(opt);
+        });
+    }
+
+    document.getElementById('searchBtn').addEventListener('click', searchMatches);
+    document.getElementById('clearFiltersBtn').addEventListener('click', () => {
+        document.getElementById('searchDateFrom').value = '';
+        document.getElementById('searchDateTo').value = '';
+        document.getElementById('searchMyDeck').value = '';
+        document.getElementById('searchOppName').value = '';
+        document.getElementById('searchResult').value = '';
+        searchMatches();
+    });
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+        window.location.href = '/api/export/csv';
+    });
+
+    async function searchMatches() {
+        const params = new URLSearchParams();
+        if (document.getElementById('searchDateFrom').value) params.append('date_from', document.getElementById('searchDateFrom').value);
+        if (document.getElementById('searchDateTo').value) params.append('date_to', document.getElementById('searchDateTo').value);
+        if (document.getElementById('searchMyDeck').value) params.append('my_deck_id', document.getElementById('searchMyDeck').value);
+        if (document.getElementById('searchOppName').value) params.append('opp_name', document.getElementById('searchOppName').value);
+        if (document.getElementById('searchResult').value) params.append('result', document.getElementById('searchResult').value);
+
+        const matches = await api(`/matches?${params}`);
+        document.getElementById('searchCount').textContent = `(${matches.length})`;
+
+        const tbody = document.querySelector('#searchTable tbody');
+        tbody.innerHTML = matches.map(m => `
+            <tr>
+                <td>${new Date(m.date_time.replace(' ', 'T')).toLocaleDateString()}</td>
+                <td>${m.deck_display_name || m.my_deck_name || ''}</td>
+                <td>${m.opp_name || ''}</td>
+                <td>${m.opp_deck || ''}</td>
+                <td><span class="result-badge ${m.result_match ? 'win' : 'loss'}">${m.result_match ? 'W' : 'L'}</span></td>
+                <td>${m.on_play_start === 1 ? 'OTP' : (m.on_play_start === 0 ? 'OTD' : '-')}</td>
+                <td><button class="btn btn-small" onclick="deleteMatch(${m.id})">🗑️</button></td>
+            </tr>
+        `).join('');
+    }
+
+    async function deleteMatch(id) {
+        if (!confirm('Delete this match?')) return;
+        await api(`/matches/${id}`, { method: 'DELETE' });
+        showToast('Match deleted');
+        searchMatches();
+        loadSession();
+    }
+</script>
+{% endblock %}
